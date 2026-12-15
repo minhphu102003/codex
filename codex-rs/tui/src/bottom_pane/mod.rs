@@ -4286,6 +4286,8 @@ mod tests {
                 scope: crate::test_support::skill_scope_user(),
                 enabled: true,
                 plugin_id: None,
+                mcp_server_name: None,
+                uri: None,
             }]),
         });
 

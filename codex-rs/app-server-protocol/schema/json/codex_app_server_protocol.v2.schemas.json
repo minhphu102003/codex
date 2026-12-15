@@ -20700,6 +20700,13 @@
             }
           ]
         },
+        "mcpServerName": {
+          "description": "MCP server that served this skill over MCP (SEP-2640), when applicable.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "type": "string"
         },
@@ -20718,6 +20725,13 @@
         },
         "shortDescription": {
           "description": "Legacy short_description from SKILL.md. Prefer SKILL.json interface.short_description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uri": {
+          "description": "`skill://` URI of the skill's `SKILL.md` for MCP-served skills.",
           "type": [
             "string",
             "null"

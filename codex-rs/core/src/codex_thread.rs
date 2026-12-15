@@ -1927,6 +1927,35 @@ impl CodexThread {
             .await
     }
 
+    /// Lists skills served over MCP (SEP-2640) by this thread's configured
+    /// MCP servers, for surfaces (such as the skills picker) that sit
+    /// outside the skills extension's per-turn catalogs.
+    pub async fn list_mcp_skills(&self) -> Vec<codex_skills_extension::catalog::SkillCatalogEntry> {
+        use codex_skills_extension::SkillProvider as _;
+
+        self.session.refresh_mcp_if_dirty().await;
+        let provider = codex_skills_extension::McpSkillProvider::new();
+        let client = std::sync::Arc::new(codex_mcp::McpResourceClient::new(std::sync::Arc::clone(
+            &self.session.services.mcp_runtime,
+        )));
+        let query = codex_skills_extension::provider::SkillListQuery {
+            turn_id: None,
+            executor_roots: Vec::new(),
+            host_snapshot: None,
+            include_plugin_descriptions: false,
+            include_host_skills: false,
+            include_bundled_skills: false,
+            include_cloud_skills: false,
+            mcp_resources: Some(client),
+            executor_capability_discovery: None,
+            executor_capability_discovery_v2: None,
+        };
+        match provider.list(query).await {
+            Ok(catalog) => catalog.entries,
+            Err(_) => Vec::new(),
+        }
+    }
+
     pub async fn call_mcp_tool(
         &self,
         server: &str,

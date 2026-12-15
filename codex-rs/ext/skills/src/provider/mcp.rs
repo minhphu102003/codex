@@ -104,18 +104,28 @@ impl SkillProvider for McpSkillProvider {
                 }
             }
 
+            let servers: Vec<String> = client
+                .server_names()
+                .into_iter()
+                .filter(|server| {
+                    // Hosted plugin skills from the first-party Apps server are
+                    // owned by the cloud provider, not this generic one.
+                    server != CODEX_APPS_MCP_SERVER_NAME
+                        && client.server_declares_skills_extension(server) != Some(false)
+                })
+                .collect();
+            // Query servers concurrently so one slow or failing server does
+            // not serialize the catalog behind every other server's timeout.
+            let results = futures::future::join_all(servers.iter().map(|server| {
+                let client = client.clone();
+                async move { (server.clone(), list_all_skills(&client, server).await) }
+            }))
+            .await;
+
             let mut catalog = SkillCatalog::default();
             let mut entries: HashMap<(String, String), McpSkillEntry> = HashMap::new();
-            for server in client.server_names() {
-                // Hosted plugin skills from the first-party Apps server are
-                // owned by the cloud provider, not this generic one.
-                if server == CODEX_APPS_MCP_SERVER_NAME {
-                    continue;
-                }
-                if client.server_declares_skills_extension(&server) == Some(false) {
-                    continue;
-                }
-                match list_all_skills(&client, &server).await {
+            for (server, result) in results {
+                match result {
                     Ok(server_skills) => {
                         for entry in server_skills {
                             match catalog_entry(&server, &entry) {

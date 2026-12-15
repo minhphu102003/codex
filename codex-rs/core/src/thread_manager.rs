@@ -1251,6 +1251,26 @@ impl ThreadManager {
         self.state.skills_service.clone()
     }
 
+    /// Lists skills served over MCP (SEP-2640) by configured MCP servers,
+    /// using the MCP runtime of any live non-internal thread. Returns an
+    /// empty list when no thread is live yet.
+    pub async fn list_mcp_served_skills(
+        &self,
+    ) -> Vec<codex_skills_extension::catalog::SkillCatalogEntry> {
+        let thread = {
+            let threads = self.state.threads.read().await;
+            threads
+                .values()
+                .filter(|thread| !thread.session_source.is_internal())
+                .next()
+                .map(std::sync::Arc::clone)
+        };
+        match thread {
+            Some(thread) => thread.list_mcp_skills().await,
+            None => Vec::new(),
+        }
+    }
+
     pub fn plugins_manager(&self) -> Arc<PluginsManager> {
         self.state.plugins_manager.clone()
     }

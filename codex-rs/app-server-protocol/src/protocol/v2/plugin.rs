@@ -486,6 +486,14 @@ pub struct SkillMetadata {
     pub enabled: bool,
     /// Owning plugin ID, matching `PluginSummary.id`, when known.
     pub plugin_id: Option<String>,
+    /// MCP server that served this skill over MCP (SEP-2640), when applicable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mcp_server_name: Option<String>,
+    /// `skill://` URI of the skill's `SKILL.md` for MCP-served skills.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub uri: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
@@ -999,6 +1007,8 @@ impl From<CoreSkillMetadata> for SkillMetadata {
             scope: value.scope.into(),
             enabled: true,
             plugin_id: None,
+            mcp_server_name: None,
+            uri: None,
         }
     }
 }

@@ -11318,6 +11318,13 @@ class SkillMetadata(BaseModel):
     description: str
     enabled: bool
     interface: SkillInterface | None = None
+    mcp_server_name: Annotated[
+        str | None,
+        Field(
+            alias="mcpServerName",
+            description="MCP server that served this skill over MCP (SEP-2640), when applicable.",
+        ),
+    ] = None
     name: str
     path: LegacyAppPathString
     plugin_id: Annotated[
@@ -11334,6 +11341,10 @@ class SkillMetadata(BaseModel):
             alias="shortDescription",
             description="Legacy short_description from SKILL.md. Prefer SKILL.json interface.short_description.",
         ),
+    ] = None
+    uri: Annotated[
+        str | None,
+        Field(description="`skill://` URI of the skill's `SKILL.md` for MCP-served skills."),
     ] = None
 
 

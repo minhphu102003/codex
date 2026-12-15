@@ -4416,13 +4416,22 @@ impl ChatComposer {
         if let Some(skills) = self.skills.as_ref() {
             for skill in skills {
                 let display_name = skill_display_name(skill);
-                let description = skill_description(skill);
+                let description = match (&skill.mcp_server_name, skill_description(skill)) {
+                    (Some(server), Some(description)) => {
+                        Some(format!("MCP: {server} · {description}"))
+                    }
+                    (Some(server), None) => Some(format!("MCP: {server}")),
+                    (None, description) => description,
+                };
                 let skill_name = skill.name.clone();
-                let search_terms = if display_name == skill.name {
+                let mut search_terms = if display_name == skill.name {
                     vec![skill_name.clone()]
                 } else {
                     vec![skill_name.clone(), display_name.clone()]
                 };
+                if let Some(server) = &skill.mcp_server_name {
+                    search_terms.push(server.clone());
+                }
                 mentions.push(MentionItem {
                     display_name,
                     description,
@@ -6983,6 +6992,8 @@ mod tests {
             scope: crate::test_support::skill_scope_user(),
             enabled: true,
             plugin_id: None,
+            mcp_server_name: None,
+            uri: None,
         }
     }
 
@@ -7682,6 +7693,8 @@ mod tests {
             scope: crate::test_support::skill_scope_user(),
             enabled: true,
             plugin_id: None,
+            mcp_server_name: None,
+            uri: None,
         }]));
 
         let ActivePopup::Skill(popup) = &composer.popups.active else {
@@ -7727,6 +7740,8 @@ mod tests {
             scope: crate::test_support::skill_scope_repo(),
             enabled: true,
             plugin_id: Some("google-calendar@debug".to_string()),
+            mcp_server_name: None,
+            uri: None,
         }]));
         composer.set_plugin_mentions(Some(vec![PluginCapabilitySummary {
             config_name: "google-calendar@debug".to_string(),
@@ -8061,6 +8076,8 @@ mod tests {
                     scope: crate::test_support::skill_scope_repo(),
                     enabled: true,
                     plugin_id: None,
+                    mcp_server_name: None,
+                    uri: None,
                 }]));
                 composer.set_plugin_mentions(Some(vec![PluginCapabilitySummary {
                 config_name: "google-calendar@debug".to_string(),

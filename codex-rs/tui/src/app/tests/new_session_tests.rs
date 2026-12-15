@@ -903,6 +903,8 @@ async fn widget_replacement_preserves_mention_usage_with_history_disabled() -> R
                     scope: SkillScope::User,
                     enabled: true,
                     plugin_id: None,
+                    mcp_server_name: None,
+                    uri: None,
                 })
                 .collect(),
             errors: Vec::new(),

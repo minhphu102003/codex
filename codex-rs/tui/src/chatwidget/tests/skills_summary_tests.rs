@@ -23,6 +23,8 @@ async fn manage_skills_summary_snapshot() {
             scope: crate::test_support::skill_scope_user(),
             enabled,
             plugin_id: None,
+            mcp_server_name: None,
+            uri: None,
         })
         .collect();
     drain_insert_history(&mut rx);

@@ -1792,6 +1792,8 @@ async fn submission_prefers_selected_duplicate_skill_path() {
             scope: crate::test_support::skill_scope_repo(),
             enabled: true,
             plugin_id: None,
+            mcp_server_name: None,
+            uri: None,
         },
         SkillMetadata {
             name: "figma".to_string(),
@@ -1803,6 +1805,8 @@ async fn submission_prefers_selected_duplicate_skill_path() {
             scope: crate::test_support::skill_scope_user(),
             enabled: true,
             plugin_id: None,
+            mcp_server_name: None,
+            uri: None,
         },
     ]));
 
@@ -1859,6 +1863,8 @@ async fn plugin_mention_does_not_suppress_same_name_skill() {
         scope: crate::test_support::skill_scope_user(),
         enabled: true,
         plugin_id: None,
+        mcp_server_name: None,
+        uri: None,
     }]));
 
     chat.submit_user_message(UserMessage {

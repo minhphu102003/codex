@@ -64,7 +64,32 @@ fn skills_to_info(
                 scope: skill.scope.into(),
                 enabled,
                 plugin_id: skill.plugin_id.clone(),
+                mcp_server_name: None,
+                uri: None,
             }
+        })
+        .collect()
+}
+
+fn mcp_skills_to_info(
+    entries: &[codex_skills_extension::catalog::SkillCatalogEntry],
+) -> Vec<codex_app_server_protocol::SkillMetadata> {
+    entries
+        .iter()
+        .map(|entry| codex_app_server_protocol::SkillMetadata {
+            name: entry.name.clone(),
+            description: entry.description.clone(),
+            short_description: entry.short_description.clone(),
+            interface: None,
+            dependencies: None,
+            path: codex_utils_path_uri::LegacyAppPathString::from_string(
+                entry.main_prompt.as_str().to_owned(),
+            ),
+            scope: codex_app_server_protocol::SkillScope::User,
+            enabled: entry.enabled,
+            plugin_id: None,
+            mcp_server_name: Some(entry.authority.id.clone()),
+            uri: Some(entry.main_prompt.as_str().to_owned()),
         })
         .collect()
 }
@@ -564,10 +589,14 @@ impl CatalogRequestProcessor {
             .default_environment()
             .map(|environment| environment.get_filesystem());
         let skills_request = skills_service.for_request();
+        // Skills served over MCP (SEP-2640) are cwd-independent; surface them
+        // in every entry so pickers can attribute them to their MCP server.
+        let mcp_skills = mcp_skills_to_info(&self.thread_manager.list_mcp_served_skills().await);
         let mut data = futures::stream::iter(cwds.into_iter().enumerate())
             .map(|(index, cwd)| {
                 let fs = fs.clone();
                 let skills_request = &skills_request;
+                let mcp_skills = &mcp_skills;
                 let plugins_manager = Arc::clone(&plugins_manager);
                 async move {
                     let config = match self.load_latest_config(Some(cwd.clone())).await {
@@ -618,6 +647,7 @@ impl CatalogRequestProcessor {
                                 || skill.name != codex_skills::SETTINGS_SKILL_NAME
                         });
                     }
+                    skills.extend(mcp_skills.iter().cloned());
                     (
                         index,
                         codex_app_server_protocol::SkillsListEntry {

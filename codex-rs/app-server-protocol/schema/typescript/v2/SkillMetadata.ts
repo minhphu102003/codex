@@ -14,4 +14,12 @@ shortDescription?: string, interface?: SkillInterface, dependencies?: SkillDepen
 /**
  * Owning plugin ID, matching `PluginSummary.id`, when known.
  */
-pluginId: string | null, };
+pluginId: string | null,
+/**
+ * MCP server that served this skill over MCP (SEP-2640), when applicable.
+ */
+mcpServerName?: string,
+/**
+ * `skill://` URI of the skill's `SKILL.md` for MCP-served skills.
+ */
+uri?: string, };

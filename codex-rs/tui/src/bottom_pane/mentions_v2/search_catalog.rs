@@ -64,13 +64,20 @@ pub(crate) fn build_search_catalog(
 
 fn skill_candidate(skill: &SkillMetadata) -> Candidate {
     let display_name = skill_display_name(skill);
-    let description = optional_skill_description(skill);
+    let description = match (&skill.mcp_server_name, optional_skill_description(skill)) {
+        (Some(server), Some(description)) => Some(format!("MCP: {server} · {description}")),
+        (Some(server), None) => Some(format!("MCP: {server}")),
+        (None, description) => description,
+    };
     let skill_name = skill.name.clone();
-    let search_terms = if display_name == skill.name {
+    let mut search_terms = if display_name == skill.name {
         vec![skill_name.clone()]
     } else {
         vec![skill_name.clone(), display_name.clone()]
     };
+    if let Some(server) = &skill.mcp_server_name {
+        search_terms.push(server.clone());
+    }
     Candidate {
         display_name,
         description,
@@ -294,6 +301,42 @@ mod tests {
                 "App-6a6b12e06c5c8191ac5d5252fa5f92c8"
             );
         }
+    }
+
+    #[test]
+    fn mcp_skill_candidate_attributes_the_serving_mcp_server() {
+        let skill = SkillMetadata {
+            name: "redmine-daily-report".to_string(),
+            description: "Write yesterday's daily report.".to_string(),
+            short_description: None,
+            interface: None,
+            dependencies: None,
+            path: codex_utils_path_uri::LegacyAppPathString::from_string(
+                "skill://redmine-daily-report/SKILL.md",
+            ),
+            scope: codex_app_server_protocol::SkillScope::User,
+            enabled: true,
+            plugin_id: None,
+            mcp_server_name: Some("redmine".to_string()),
+            uri: Some("skill://redmine-daily-report/SKILL.md".to_string()),
+        };
+
+        let candidates = build_search_catalog(Some(std::slice::from_ref(&skill)), None, &[]);
+
+        assert_eq!(candidates.len(), 1);
+        let candidate = &candidates[0];
+        assert_eq!(
+            candidate.description.as_deref(),
+            Some("MCP: redmine · Write yesterday's daily report.")
+        );
+        assert!(candidate.search_terms.iter().any(|term| term == "redmine"));
+        assert_eq!(
+            candidate.selection,
+            Selection::Tool {
+                insert_text: "$redmine-daily-report".to_string(),
+                path: Some("skill://redmine-daily-report/SKILL.md".to_string()),
+            }
+        );
     }
 
     #[test]
