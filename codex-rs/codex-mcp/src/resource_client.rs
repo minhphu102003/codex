@@ -56,6 +56,53 @@ pub struct McpResourceReadResult {
     pub contents: Vec<ResourceContent>,
 }
 
+/// One page of skills returned by `skills/list` (SEP-2640).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpSkillListPage {
+    pub skills: Vec<McpSkillEntry>,
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
+/// Result of `skills/get` (SEP-2640) for a single skill.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpSkillGetResult {
+    pub skill: McpSkillEntry,
+}
+
+/// A skill served by an MCP server under the Skills extension (SEP-2640).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpSkillEntry {
+    /// Resource URI of the skill's `SKILL.md`.
+    pub uri: String,
+    /// Verbatim `SKILL.md` frontmatter rendered as JSON.
+    pub frontmatter: Map<String, Value>,
+    /// Complete file manifest, or `"dynamic"` for generated content.
+    pub resources: McpSkillResources,
+}
+
+/// File manifest of an MCP-served skill.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum McpSkillResources {
+    List(Vec<McpSkillResource>),
+    Dynamic(String),
+}
+
+/// One file in an MCP-served skill's manifest.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpSkillResource {
+    pub uri: String,
+    /// `sha256:{hex}` digest of the file's raw bytes.
+    pub digest: String,
+    /// Length of the file's raw content in bytes.
+    pub size: u64,
+}
+
 /// An event advertised by an MCP server.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -358,6 +405,85 @@ impl McpResourceClient {
         Ok(McpResourceReadResult { contents })
     }
 
+    /// Names of every server in the latest published connection set.
+    pub fn server_names(&self) -> Vec<String> {
+        self.runtime.latest_connections().server_names()
+    }
+
+    /// Whether the named server declared the MCP Skills extension
+    /// (`io.modelcontextprotocol/skills`, SEP-2640). `None` means the
+    /// server's capabilities are not known yet.
+    pub fn server_declares_skills_extension(&self, server: &str) -> Option<bool> {
+        self.runtime
+            .latest_connections()
+            .server_declares_skills_extension(server)
+    }
+
+    /// Lists one page of skills from the named server via `skills/list`.
+    pub async fn list_mcp_skills(
+        &self,
+        server: &str,
+        cursor: Option<String>,
+    ) -> Result<McpSkillListPage> {
+        let mut params = Map::new();
+        if let Some(cursor) = cursor {
+            params.insert("cursor".to_string(), Value::String(cursor));
+        }
+        let result = self
+            .send_custom_request(server, "skills/list", Some(Value::Object(params)))
+            .await?;
+        match result {
+            ServerResult::ListSkillsResult(result) => {
+                let rmcp::model::ListSkillsResult {
+                    skills,
+                    next_cursor,
+                    ..
+                } = result;
+                Ok(McpSkillListPage {
+                    skills: skills.into_iter().map(mcp_skill_entry_from_rmcp).collect(),
+                    next_cursor,
+                })
+            }
+            ServerResult::CustomResult(result) => result
+                .result_as::<McpSkillListPage>()
+                .context("skills/list returned invalid skill entries"),
+            _ => Err(anyhow!("skills/list returned an unexpected MCP result")),
+        }
+    }
+
+    /// Returns one skill entry from the named server via `skills/get`.
+    pub async fn get_mcp_skill(&self, server: &str, uri: &str) -> Result<McpSkillEntry> {
+        let result = self
+            .send_custom_request(server, "skills/get", Some(json!({ "uri": uri })))
+            .await?;
+        match result {
+            ServerResult::GetSkillResult(result) => Ok(mcp_skill_entry_from_rmcp(result.skill)),
+            ServerResult::CustomResult(result) => {
+                let result = result
+                    .result_as::<McpSkillGetResult>()
+                    .context("skills/get returned an invalid skill entry")?;
+                Ok(result.skill)
+            }
+            _ => Err(anyhow!("skills/get returned an unexpected MCP result")),
+        }
+    }
+
+    /// Sends a custom request to the named server within its tool timeout.
+    async fn send_custom_request(
+        &self,
+        server: &str,
+        method: &str,
+        params: Option<Value>,
+    ) -> Result<ServerResult> {
+        let connections = self.runtime.latest_connections();
+        let (managed, timeout) = connections.client_by_name(server).await?;
+        managed
+            .client
+            .send_custom_request_with_timeout(method, params, timeout)
+            .await
+            .with_context(|| format!("{method} request failed for `{server}`"))
+    }
+
     /// Lists the events advertised by the MCP event server.
     pub async fn list_events(&self) -> Result<McpEventCatalogSnapshot> {
         let (connections, _) = self
@@ -416,6 +542,44 @@ impl McpResourceClient {
     /// Forwards event server removal to the owner of the task's subscriptions.
     pub fn forward_event_server_removals_to(&self, cancellation: watch::Sender<()>) {
         self.runtime.forward_event_server_removals_to(cancellation);
+    }
+}
+
+fn mcp_skill_entry_from_rmcp(skill: rmcp::model::Skill) -> McpSkillEntry {
+    let rmcp::model::Skill {
+        uri,
+        frontmatter,
+        resources,
+        ..
+    } = skill;
+    let rmcp::model::SkillFrontmatter {
+        name,
+        description,
+        extra,
+        ..
+    } = frontmatter;
+    let mut frontmatter_map = extra;
+    frontmatter_map.insert("name".to_string(), Value::String(name));
+    frontmatter_map.insert("description".to_string(), Value::String(description));
+    let resources = match resources {
+        rmcp::model::SkillResources::Files(files) => McpSkillResources::List(
+            files
+                .into_iter()
+                .map(|file| McpSkillResource {
+                    uri: file.uri,
+                    digest: file.digest,
+                    size: file.size,
+                })
+                .collect(),
+        ),
+        rmcp::model::SkillResources::Dynamic => McpSkillResources::Dynamic("dynamic".to_string()),
+        // Future SDK variants cannot be verified against a manifest.
+        _ => McpSkillResources::Dynamic("dynamic".to_string()),
+    };
+    McpSkillEntry {
+        uri,
+        frontmatter: frontmatter_map,
+        resources,
     }
 }
 

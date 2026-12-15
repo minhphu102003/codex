@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use codex_protocol::mcp::ClientMcpExtensions;
 use codex_protocol::mcp::MCP_APP_UI_EXTENSION_ID;
+use codex_protocol::mcp::MCP_SKILLS_EXTENSION_ID;
 use codex_protocol::mcp::OPENAI_ELICITATION_EXTENSION_ID;
 use codex_protocol::mcp::OPENAI_FORM_EXTENSION_ID;
 use codex_protocol::mcp::OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID;
@@ -30,7 +31,9 @@ pub(crate) fn server_mcp_extensions(
     ClientMcpExtensions::new(
         extensions
             .iter()
-            .filter(|(id, _)| *id != crate::MCP_NETWORK_POLICY_META_CAPABILITY)
+            .filter(|(id, _)| {
+                *id != crate::MCP_NETWORK_POLICY_META_CAPABILITY && *id != MCP_SKILLS_EXTENSION_ID
+            })
             .map(|(id, settings)| {
                 let mut settings = settings.clone();
                 if !plugin_service
@@ -46,7 +49,14 @@ pub(crate) fn server_mcp_extensions(
                     crate::MCP_NETWORK_POLICY_META_CAPABILITY.to_string(),
                     Value::Object(Map::new()),
                 )
-            })),
+            }))
+            // The Codex runtime consumes Agent Skills served over MCP
+            // (SEP-2640), so advertise support to every server regardless of
+            // which app-server host connected the thread.
+            .chain(std::iter::once((
+                MCP_SKILLS_EXTENSION_ID.to_string(),
+                Value::Object(Map::new()),
+            ))),
     )
 }
 
@@ -69,6 +79,7 @@ pub fn client_mcp_extensions(
                     | OPENAI_ELICITATION_EXTENSION_ID
                     | OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID
                     | MCP_APP_UI_EXTENSION_ID
+                    | MCP_SKILLS_EXTENSION_ID
             )
         })
         .map(|(id, value)| (id.clone(), value.clone()))

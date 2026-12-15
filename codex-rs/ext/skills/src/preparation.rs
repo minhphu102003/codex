@@ -64,27 +64,29 @@ pub(crate) async fn prepare_catalogs(
         CatalogStatus::Disabled
     };
     let mut catalog = thread_state.prepare_step_catalog(cloud, executor, discovery_v2);
-    if catalog_layout.is_grouped() {
-        // The grouped window and explicit mentions must see the same custom provider snapshot.
-        let custom = providers
-            .list_for_turn(SkillListQuery {
-                turn_id: Some(input.turn_id.to_string()),
-                executor_roots: Vec::new(),
-                host_snapshot: HostSkillsSnapshot::for_step(input.step_store, input.turn_store),
-                include_plugin_descriptions: false,
-                include_host_skills: false,
-                include_bundled_skills: config.bundled_skills_enabled,
-                include_cloud_skills: false,
-                mcp_resources: input
-                    .session_store
-                    .get::<SkillsSessionState>()
-                    .and_then(|state| state.mcp_resources.clone()),
-                executor_capability_discovery: None,
-                executor_capability_discovery_v2: None,
-            })
-            .await;
-        catalog.merged.extend(custom);
-    }
+    // The grouped window and explicit mentions must see the same custom provider snapshot.
+    // Listing custom providers here also lets MCP-served skills enable the
+    // skills tools in the legacy layout, where they are not part of the
+    // cloud/executor step catalogs above.
+    let custom = providers
+        .list_for_turn(SkillListQuery {
+            turn_id: Some(input.turn_id.to_string()),
+            executor_roots: Vec::new(),
+            host_snapshot: HostSkillsSnapshot::for_step(input.step_store, input.turn_store),
+            include_plugin_descriptions: false,
+            include_host_skills: false,
+            include_bundled_skills: config.bundled_skills_enabled,
+            include_cloud_skills: false,
+            mcp_resources: input
+                .session_store
+                .get::<SkillsSessionState>()
+                .and_then(|state| state.mcp_resources.clone()),
+            executor_capability_discovery: None,
+            executor_capability_discovery_v2: None,
+        })
+        .await;
+    let has_custom_skills = custom.entries.iter().any(|entry| entry.enabled);
+    catalog.merged.extend(custom);
     catalog.cloud_plugin_names = input
         .selected_plugins
         .hosted_plugin_display_names
@@ -93,8 +95,10 @@ pub(crate) async fn prepare_catalogs(
         .map(|(id, title)| (id.clone(), sanitize_slug(title)))
         .collect();
     set_cloud_prompt_names(&mut catalog.merged, &catalog.cloud_plugin_names);
-    let tools_enabled =
-        discovery_v2 || cloud_enabled || !input.ready_selected_capability_roots.is_empty();
+    let tools_enabled = discovery_v2
+        || cloud_enabled
+        || has_custom_skills
+        || !input.ready_selected_capability_roots.is_empty();
     // A host-only step can add list and read without changing an existing V1 tool set.
     let host_only = !tools_enabled
         && host_catalog

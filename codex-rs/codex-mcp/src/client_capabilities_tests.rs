@@ -27,6 +27,7 @@ fn selects_only_supported_mcp_extensions() {
             OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID.to_string(),
             json!({}),
         ),
+        (MCP_SKILLS_EXTENSION_ID.to_string(), json!({})),
         ("example/other".to_string(), json!({"enabled": true})),
     ]);
 
@@ -46,6 +47,7 @@ fn selects_only_supported_mcp_extensions() {
                 OPENAI_STANDARD_FORM_INPUT_EXTENSION_ID.to_string(),
                 json!({}),
             ),
+            (MCP_SKILLS_EXTENSION_ID.to_string(), json!({})),
         ]))
     );
 }
@@ -94,10 +96,13 @@ fn user_verification_is_projected_only_to_the_host_owned_plugin_service() {
             /*advertise_network_policy*/ true,
             "https://chatgpt.com",
         ),
-        ClientMcpExtensions::new([(
-            OPENAI_ELICITATION_EXTENSION_ID.to_string(),
-            json!({"form": {}}),
-        )]),
+        ClientMcpExtensions::new([
+            (
+                OPENAI_ELICITATION_EXTENSION_ID.to_string(),
+                json!({"form": {}}),
+            ),
+            (MCP_SKILLS_EXTENSION_ID.to_string(), json!({})),
+        ]),
     );
     for (name, registration, settings) in [
         (
@@ -152,7 +157,10 @@ fn user_verification_is_projected_only_to_the_host_owned_plugin_service() {
                 /*advertise_network_policy*/ false,
                 "https://chatgpt.com",
             ),
-            ClientMcpExtensions::new([(OPENAI_ELICITATION_EXTENSION_ID.to_string(), settings)]),
+            ClientMcpExtensions::new([
+                (OPENAI_ELICITATION_EXTENSION_ID.to_string(), settings),
+                (MCP_SKILLS_EXTENSION_ID.to_string(), json!({})),
+            ]),
         );
     }
 }

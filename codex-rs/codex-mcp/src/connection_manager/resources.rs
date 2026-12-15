@@ -213,6 +213,43 @@ impl McpConnectionSet {
         }
     }
 
+    /// Names of every server in this connection set, deduplicated and sorted.
+    pub(crate) fn server_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .servers
+            .keys()
+            .map(|key| key.name().to_owned())
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    /// Whether the named server declared the MCP Skills extension
+    /// (`io.modelcontextprotocol/skills`, SEP-2640) in its capabilities.
+    ///
+    /// Returns `None` when the server is unknown or its capabilities have not
+    /// been recorded yet, so callers can distinguish "not declared" from
+    /// "not known yet".
+    pub(crate) fn server_declares_skills_extension(&self, name: &str) -> Option<bool> {
+        let view = self.server_by_name(name)?;
+        let capabilities = view
+            .connection
+            .retained_legacy()
+            .unwrap_or(&view.connection)
+            .client
+            .server_capabilities
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()?;
+        Some(
+            capabilities
+                .get("extensions")
+                .and_then(|extensions| extensions.get(codex_protocol::mcp::MCP_SKILLS_EXTENSION_ID))
+                .is_some(),
+        )
+    }
+
     pub(crate) async fn client_by_name(
         &self,
         name: &str,

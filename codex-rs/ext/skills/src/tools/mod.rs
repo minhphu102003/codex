@@ -426,6 +426,7 @@ impl InstallationLocation {
 pub(crate) enum SkillToolAuthority {
     Cloud,
     Executor { id: String },
+    Mcp { server: String },
 }
 
 impl SkillToolAuthority {
@@ -437,6 +438,11 @@ impl SkillToolAuthority {
             SkillSourceKind::Executor => Some(Self::Executor {
                 id: authority.id.clone(),
             }),
+            SkillSourceKind::Custom(kind) if kind == crate::provider::MCP_SKILL_SOURCE_KIND => {
+                Some(Self::Mcp {
+                    server: authority.id.clone(),
+                })
+            }
             SkillSourceKind::Host | SkillSourceKind::Cloud | SkillSourceKind::Custom(_) => None,
         }
     }
@@ -531,9 +537,14 @@ fn skill_json_output<T: Serialize>(
         FunctionCallError::Fatal(format!("failed to serialize tool output: {err}"))
     })?;
     let output = JsonToolOutput::new(value);
-    Ok(if authority.into() == SkillSourceKind::Cloud {
-        Box::new(output.with_external_context())
-    } else {
-        Box::new(output)
-    })
+    Ok(
+        if matches!(
+            authority.into(),
+            SkillSourceKind::Cloud | SkillSourceKind::Custom(_)
+        ) {
+            Box::new(output.with_external_context())
+        } else {
+            Box::new(output)
+        },
+    )
 }

@@ -271,11 +271,12 @@ impl ToolExecutor for ReadTool {
                         },
                         None,
                     ),
-                    SkillSourceKind::Custom(_) => {
-                        return Err(FunctionCallError::Fatal(
-                            "unsupported skill source".to_string(),
-                        ));
-                    }
+                    SkillSourceKind::Custom(_) => (
+                        SkillReadContext::Custom {
+                            mcp_resources: self.context.mcp_resources.clone(),
+                        },
+                        None,
+                    ),
                     SkillSourceKind::Cloud => (
                         SkillReadContext::Cloud {
                             mcp_resources: self.context.mcp_resources.clone(),

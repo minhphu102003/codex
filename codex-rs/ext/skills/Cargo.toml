@@ -13,6 +13,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+anyhow = { workspace = true }
 blake3 = { workspace = true }
 codex-analytics = { workspace = true }
 codex-config = { workspace = true }
@@ -32,6 +33,7 @@ futures = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 toml = { workspace = true }
 tracing = { workspace = true }

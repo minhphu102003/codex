@@ -103,6 +103,15 @@ impl SkillProviders {
         self
     }
 
+    pub fn with_mcp_provider(mut self, provider: Arc<dyn SkillProvider>) -> Self {
+        self.sources.push(SkillProviderSource::new(
+            SkillSourceKind::Custom(crate::provider::MCP_SKILL_SOURCE_KIND.to_string()),
+            "mcp",
+            provider,
+        ));
+        self
+    }
+
     pub(crate) fn has_cloud_provider(&self) -> bool {
         self.sources
             .iter()

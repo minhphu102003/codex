@@ -36,6 +36,8 @@ pub const CONFIRMATION_POLICIES_META_KEY: &str = "openai/confirmation_policies";
 /// Extension ID for enterprise-managed MCP authorization via ID-JAG.
 pub const ENTERPRISE_MANAGED_AUTHORIZATION_EXTENSION_ID: &str =
     "io.modelcontextprotocol/enterprise-managed-authorization";
+/// Extension ID for serving Agent Skills over MCP (SEP-2640).
+pub const MCP_SKILLS_EXTENSION_ID: &str = "io.modelcontextprotocol/skills";
 
 /// Returns whether a raw MCP server name identifies a Node REPL-backed server.
 pub fn is_node_repl_backed_server(server: &str) -> bool {
